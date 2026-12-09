@@ -1,0 +1,43 @@
+name: Lab 2 DevOps Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-lab2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check toolchain & files
+        run: |
+          chmod +x devops-check.sh scripts/verify.sh configs/setup-dev-env.sh
+          ./devops-check.sh
+          test -f configs/setup-dev-env.sh
+          test -f configs/setup-dev-env.ps1
+          test -f configs/Dockerfile
+          test -f configs/server.js
+          test -f configs/package.json
+
+      - name: Run automation script in isolated directory
+        run: |
+          mkdir -p /tmp/lab2-demo && cd /tmp/lab2-demo
+          bash "${GITHUB_WORKSPACE}/configs/setup-dev-env.sh"
+          test -d src && test -d tests && test -d docs
+          test -f .gitignore && test -f README.md
+
+      - name: Build and test Docker app (Lean demo)
+        run: |
+          cd configs
+          docker build -t devops-lab2-app .
+          docker run -d -p 3000:3000 --name lab2-app devops-lab2-app
+          sleep 2
+          RESPONSE=$(curl -s http://localhost:3000)
+          echo "$RESPONSE"
+          echo "$RESPONSE" | grep -q "Hello from Docker!"
+          echo "$RESPONSE" | grep -q "DevOps Lab 2"
+          docker stop lab2-app && docker rm lab2-app
